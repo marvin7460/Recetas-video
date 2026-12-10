@@ -18,8 +18,9 @@ from pydantic import BaseModel  # noqa: E402
 from agentes import cache, orquestador  # noqa: E402
 
 app = FastAPI(title="Recetas-video")
-origenes = [o.strip() for o in os.getenv("CORS_ORIGEN", "*").split(",")]
-app.add_middleware(CORSMiddleware, allow_origins=origenes, allow_methods=["*"], allow_headers=["*"])
+# "*" sin cookies: el panel de Deska corre con origen opaco (Origin: null) y solo acepta
+# respuestas con Access-Control-Allow-Origin: *. La API no usa sesiones, así que es seguro.
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 MAX_MB = 80
 

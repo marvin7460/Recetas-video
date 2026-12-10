@@ -49,3 +49,12 @@ def test_error_llega_a_la_pantalla(monkeypatch, tmp_path):
     with TestClient(main.app) as c:
         r = c.post("/receta", json={"url": "https://tiktok.com/x"})
     assert "TikTok bloqueó" in r.text.splitlines()[-1]
+
+
+def test_cors_acepta_panel_deska(monkeypatch, tmp_path):
+    _parchar(monkeypatch, tmp_path, [])
+    import main
+    with TestClient(main.app) as c:
+        r = c.options("/receta", headers={"Origin": "null", "Access-Control-Request-Method": "POST",
+                                           "Access-Control-Request-Headers": "content-type"})
+    assert r.headers["access-control-allow-origin"] == "*"
