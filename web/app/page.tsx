@@ -93,6 +93,8 @@ export default function Inicio() {
           body: JSON.stringify({ url: urlForzada ?? url, con_menu: conMenu, despensa: items }),
         });
       }
+      if (r.status === 404)
+        throw new Error("No encontramos el servidor de recetas. Revisa que NEXT_PUBLIC_API_URL apunte a la API");
       if (!r.ok || !r.body) throw new Error(`El servidor respondió ${r.status}`);
       const lector = r.body.getReader();
       const dec = new TextDecoder();
@@ -106,7 +108,10 @@ export default function Inicio() {
         for (const l of lineas.filter(Boolean)) procesar(JSON.parse(l));
       }
     } catch (err: any) {
-      setError(err?.message ?? String(err));
+      const msg = err?.message ?? String(err);
+      setError(/failed to fetch|load failed|networkerror/i.test(msg)
+        ? "No pudimos conectar con el servidor. Si es la primera receta del día, espera un minuto a que despierte y vuelve a intentar"
+        : msg);
     } finally {
       setCargando(false);
     }
@@ -175,7 +180,7 @@ export default function Inicio() {
         </section>
       )}
 
-      {error && <p className="error tarjeta">Algo falló: {error}. Prueba subiendo el video directamente.</p>}
+      {error && <p className="error tarjeta">Algo falló: {error}.{modo === "link" && " Si el link no funciona, prueba subiendo el video."}</p>}
 
       {receta && (
         <section className="tarjeta">
