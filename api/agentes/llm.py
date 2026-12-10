@@ -20,6 +20,11 @@ def _registrar(resp):
         uso_total["busquedas"] += stu.web_search_requests
 
 
+def reiniciar_uso():
+    for k in uso_total:
+        uso_total[k] = 0
+
+
 def costo_usd() -> float:
     pin, pout = PRECIOS.get(MODELO, (4.0, 20.0))
     return round(uso_total["entrada"] / 1e6 * pin + uso_total["salida"] / 1e6 * pout + uso_total["busquedas"] * 0.01, 4)

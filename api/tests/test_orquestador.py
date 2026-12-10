@@ -1,0 +1,51 @@
+import json
+
+from fastapi.testclient import TestClient
+
+from agentes import cache, chef, comprador, extractor, orquestador, planificador
+
+RECETA = {"nombre": "Prueba", "porciones": 2, "tiempo_minutos": 10, "ingredientes": [], "pasos": [], "notas": ""}
+
+
+def _parchar(monkeypatch, tmp_path, llamadas):
+    monkeypatch.setattr(cache, "CARPETA", str(tmp_path))
+    monkeypatch.setattr(extractor, "extraer", lambda **k: llamadas.append("ext") or
+                        {"titulo": "t", "descripcion": "", "transcripcion": "x", "frames": []})
+    monkeypatch.setattr(chef, "cocinar", lambda e: llamadas.append("chef") or RECETA)
+    monkeypatch.setattr(comprador, "comprar", lambda r, d=None: {"articulos": [], "total_mxn": 0, "consejo_ahorro": ""})
+    monkeypatch.setattr(planificador, "planear", lambda r: {"dias": [], "ingredientes_extra": []})
+
+
+def test_flujo_completo_y_cache(monkeypatch, tmp_path):
+    llamadas, eventos = [], []
+    _parchar(monkeypatch, tmp_path, llamadas)
+    monkeypatch.setattr(orquestador.time, "sleep", lambda s: None)
+    url = "https://www.youtube.com/watch?v=abcdefghijk"
+    r = orquestador.correr(url=url, avisar=lambda a, d: eventos.append(a))
+    assert r["receta"]["nombre"] == "Prueba" and r["menu"] is not None
+    assert eventos[0] == "extractor" and "planificador" in eventos
+    # Mismo video con otro formato de link: sale del caché sin llamar a los agentes.
+    r2 = orquestador.correr(url="https://youtu.be/abcdefghijk")
+    assert r2["desde_cache"] and llamadas.count("chef") == 1
+    assert cache.listar()[0]["nombre"] == "Prueba"
+
+
+def test_endpoint_transmite_eventos(monkeypatch, tmp_path):
+    _parchar(monkeypatch, tmp_path, [])
+    import main
+    with TestClient(main.app) as c:
+        r = c.post("/receta", json={"url": "https://youtu.be/zzzzzzzzzzz", "con_menu": False})
+        lineas = [json.loads(l) for l in r.text.splitlines()]
+    assert lineas[-1]["agente"] == "fin"
+    assert lineas[-1]["resultado"]["menu"] is None
+
+
+def test_error_llega_a_la_pantalla(monkeypatch, tmp_path):
+    _parchar(monkeypatch, tmp_path, [])
+    def falla(**k):
+        raise RuntimeError("TikTok bloqueó la descarga")
+    monkeypatch.setattr(extractor, "extraer", falla)
+    import main
+    with TestClient(main.app) as c:
+        r = c.post("/receta", json={"url": "https://tiktok.com/x"})
+    assert "TikTok bloqueó" in r.text.splitlines()[-1]

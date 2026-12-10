@@ -4,3 +4,5 @@ anthropic>=1.0
 yt-dlp
 faster-whisper==1.1.*
 python-dotenv
+python-multipart
+pytest

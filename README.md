@@ -25,6 +25,19 @@ cd web && cp .env.example .env.local
 npm install && npm run dev        # http://localhost:3000
 ```
 
+## Funciones
+
+- Pegar link de YouTube o TikTok, o **subir el video** si la descarga falla.
+- Decir qué ya tienes en casa para que no aparezca en la lista.
+- Lista del súper con casillas, total pendiente y botón para mandarla por WhatsApp.
+- Cada resultado se guarda en `api/guardadas/`: el mismo video no se paga dos veces y sirve de respaldo para la demo (aparece en "Recetas ya cocinadas").
+
+## Pruebas
+
+```bash
+cd api && pytest -q
+```
+
 ## Despliegue
 
 - `api/` en Railway con el `Dockerfile` (incluye ffmpeg).

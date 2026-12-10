@@ -1,0 +1,29 @@
+* { box-sizing: border-box; }
+body { font-family: system-ui, sans-serif; margin: 0; background: #fffaf3; color: #2b2118; }
+main { max-width: 720px; margin: 0 auto; padding: 20px 16px 60px; }
+h1 { margin: 0 0 4px; font-size: 28px; }
+.sub { margin: 0 0 18px; color: #6b5a48; }
+.tarjeta { background: #fff; border: 1px solid #eadfce; border-radius: 14px; padding: 16px; margin: 14px 0; }
+input[type=url], input[type=text] { width: 100%; padding: 14px; font-size: 16px; border: 1px solid #d8c8b2; border-radius: 10px; }
+button { padding: 14px; font-size: 16px; border: 0; border-radius: 10px; background: #d9480f; color: #fff; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .6; }
+button.sec { background: #f1e6d8; color: #2b2118; }
+.pestanas { display: flex; gap: 8px; margin-bottom: 10px; }
+.pestanas button { flex: 1; background: #f1e6d8; color: #2b2118; }
+.pestanas button.activa { background: #2b2118; color: #fff; }
+.agentes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.agente { text-align: center; padding: 10px 4px; border-radius: 10px; background: #f6efe6; font-size: 13px; }
+.agente .ico { font-size: 24px; }
+.agente.trabajando { background: #ffe8cc; animation: latido 1s infinite alternate; }
+.agente.listo { background: #d3f9d8; }
+@keyframes latido { from { transform: scale(1); } to { transform: scale(1.04); } }
+.estado { font-size: 14px; color: #6b5a48; margin-top: 8px; min-height: 20px; }
+.lista label { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px dashed #eadfce; }
+.lista .precio { margin-left: auto; font-weight: 600; white-space: nowrap; }
+.lista .tienda { font-size: 12px; color: #8a7966; }
+.tachado { text-decoration: line-through; opacity: .5; }
+.etq { font-size: 11px; background: #fff3bf; padding: 1px 6px; border-radius: 6px; margin-left: 4px; }
+.error { color: #c92a2a; }
+.fila { display: flex; gap: 8px; flex-wrap: wrap; }
+.pie { font-size: 13px; color: #8a7966; text-align: center; }
+@media (max-width: 480px) { .agentes { grid-template-columns: repeat(2, 1fr); } }
