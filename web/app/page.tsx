@@ -32,9 +32,13 @@ export default function Inicio() {
   const [comprados, setComprados] = useState<Set<number>>(new Set());
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(false);
+  const [porciones, setPorciones] = useState(0);
+  const [incrustado, setIncrustado] = useState(false);
   const [guardadas, setGuardadas] = useState<{ url: string; nombre: string }[]>([]);
 
   useEffect(() => {
+    // ?embed=1 muestra una versión compacta para meterla en un panel o iframe.
+    setIncrustado(new URLSearchParams(window.location.search).get("embed") === "1");
     fetch(`${API}/guardadas`).then((r) => r.json()).then(setGuardadas).catch(() => {});
   }, []);
 
@@ -49,7 +53,7 @@ export default function Inicio() {
 
   function procesar(ev: Evento) {
     if (ev.estado) { marcar(ev.agente, "trabajando"); setMensaje(ev.estado); }
-    if (ev.receta) { setReceta(ev.receta); marcar("chef", "listo"); }
+    if (ev.receta) { setReceta(ev.receta); setPorciones(ev.receta.porciones); marcar("chef", "listo"); }
     if (ev.lista) { setLista(ev.lista); marcar("comprador", "listo"); }
     if (ev.menu) { setMenu(ev.menu); marcar("planificador", "listo"); }
     if (ev.resultado) {
@@ -111,12 +115,15 @@ export default function Inicio() {
     window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank");
   }
 
+  const factor = receta && receta.porciones > 0 && porciones > 0 ? porciones / receta.porciones : 1;
+  const redondear = (n: number) => (n * factor < 10 ? Math.round(n * factor * 4) / 4 : Math.round(n * factor));
+
   const pendiente = lista ? lista.articulos.reduce((s, a, i) => s + (comprados.has(i) ? 0 : a.precio_mxn), 0) : 0;
 
   return (
     <main>
-      <h1>🍲 Recetas-video</h1>
-      <p className="sub">Pega el link de un video de cocina y te damos la receta, la lista del súper con precios y tu menú de la semana.</p>
+      {!incrustado && <h1>🍲 Recetas-video</h1>}
+      {!incrustado && <p className="sub">Pega el link de un video de cocina y te damos la receta, la lista del súper con precios y tu menú de la semana.</p>}
 
       <form onSubmit={enviar} className="tarjeta" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div className="pestanas">
@@ -151,10 +158,16 @@ export default function Inicio() {
       {receta && (
         <section className="tarjeta">
           <h2 style={{ marginTop: 0 }}>{receta.nombre}</h2>
-          <p>🍽️ {receta.porciones} porciones · ⏱️ {receta.tiempo_minutos} min</p>
+          <p className="fila" style={{ alignItems: "center" }}>
+            🍽️
+            <button type="button" className="sec" style={{ padding: "4px 12px" }} onClick={() => setPorciones(Math.max(1, porciones - 1))}>−</button>
+            <b>{porciones} porciones</b>
+            <button type="button" className="sec" style={{ padding: "4px 12px" }} onClick={() => setPorciones(porciones + 1)}>+</button>
+            · ⏱️ {receta.tiempo_minutos} min
+          </p>
           <h3>Ingredientes</h3>
           <ul>{receta.ingredientes.map((g, i) => (
-            <li key={i}>{g.cantidad} {g.unidad} {g.nombre}{g.inferido && <span className="etq">visto en el video</span>}</li>
+            <li key={i}>{redondear(g.cantidad)} {g.unidad} {g.nombre}{g.inferido && <span className="etq">visto en el video</span>}</li>
           ))}</ul>
           <h3>Pasos</h3>
           <ol>{receta.pasos.map((p, i) => <li key={i} style={{ marginBottom: 6 }}>{p}</li>)}</ol>
@@ -165,6 +178,7 @@ export default function Inicio() {
       {lista && (
         <section className="tarjeta lista">
           <h2 style={{ marginTop: 0 }}>🛒 Lista del súper</h2>
+          {factor !== 1 && <p className="tienda">La lista es para {receta?.porciones} porciones; ajusta cantidades si cocinas para {porciones}.</p>}
           {lista.articulos.map((a, i) => (
             <label key={i} className={comprados.has(i) ? "tachado" : ""}>
               <input type="checkbox" checked={comprados.has(i)} onChange={() => alternar(i)} />
@@ -189,7 +203,7 @@ export default function Inicio() {
         </section>
       )}
 
-      {costo !== null && <p className="pie">Costo de IA de esta receta: ${costo.toFixed(2)} USD</p>}
+      {costo !== null && !incrustado && <p className="pie">Costo de IA de esta receta: ${costo.toFixed(2)} USD</p>}
 
       {guardadas.length > 0 && !cargando && (
         <section className="tarjeta">
