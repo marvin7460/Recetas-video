@@ -36,3 +36,13 @@ button.sec { background: #f1e6d8; color: #2b2118; }
 .barra button { background: #25d366; color: #0b3d1e; padding: 12px 16px; }
 .lista label { min-height: 48px; }
 input[type=checkbox] { width: 22px; height: 22px; accent-color: #d9480f; flex-shrink: 0; }
+
+.progreso { margin-top: 12px; }
+.barra-progreso { height: 8px; border-radius: 99px; background: #f0e6da; overflow: hidden; }
+.relleno { height: 100%; background: #2f9e44; border-radius: 99px; transition: width .6s ease; }
+.relleno.vivo { background: linear-gradient(90deg, #d9480f 0%, #f08c00 50%, #d9480f 100%); background-size: 200% 100%; animation: avanza 1.2s linear infinite; }
+@keyframes avanza { from { background-position: 0 0; } to { background-position: -200% 0; } }
+.paso { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 600; font-size: 15px; }
+.paso .seg { margin-left: auto; font-weight: 400; color: #8a7765; font-variant-numeric: tabular-nums; }
+.girando { width: 14px; height: 14px; border: 2px solid #f0d9c2; border-top-color: #d9480f; border-radius: 50%; animation: gira .8s linear infinite; display: inline-block; }
+@keyframes gira { to { transform: rotate(360deg); } }
