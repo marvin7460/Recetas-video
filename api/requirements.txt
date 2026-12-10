@@ -3,6 +3,7 @@ uvicorn[standard]==0.32.*
 anthropic>=1.0
 yt-dlp
 faster-whisper==1.1.*
+av<14  # faster-whisper 1.1 usa open(metadata_errors=...), que PyAV 14+ quitó
 requests  # faster-whisper la importa y huggingface_hub ya no la instala
 python-dotenv
 python-multipart
