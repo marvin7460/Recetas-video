@@ -1,0 +1,84 @@
+"""API de Recetas-video. Ejecuta: uvicorn main:app --reload"""
+import json
+import os
+import queue
+import shutil
+import tempfile
+import threading
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+from fastapi import FastAPI, File, Form, UploadFile  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.responses import StreamingResponse  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
+
+from agentes import cache, orquestador  # noqa: E402
+
+app = FastAPI(title="Recetas-video")
+origenes = [o.strip() for o in os.getenv("CORS_ORIGEN", "*").split(",")]
+app.add_middleware(CORSMiddleware, allow_origins=origenes, allow_methods=["*"], allow_headers=["*"])
+
+MAX_MB = 80
+
+
+class Pedido(BaseModel):
+    url: str
+    con_menu: bool = True
+    despensa: list[str] = []
+    usar_cache: bool = True
+
+
+def _transmitir(trabajo_kwargs: dict, al_final=lambda: None) -> StreamingResponse:
+    """Corre el orquestador en un hilo y manda una línea JSON por evento."""
+    q: queue.Queue = queue.Queue()
+
+    def trabajo():
+        try:
+            final = orquestador.correr(avisar=lambda a, d: q.put({"agente": a, **d}), **trabajo_kwargs)
+            q.put({"agente": "fin", "resultado": final})
+        except Exception as e:  # mostrar el error en la UI en lugar de colgarse
+            q.put({"agente": "error", "mensaje": f"{type(e).__name__}: {e}"})
+        finally:
+            al_final()
+            q.put(None)
+
+    threading.Thread(target=trabajo, daemon=True).start()
+
+    def flujo():
+        while (ev := q.get()) is not None:
+            yield json.dumps(ev, ensure_ascii=False) + "\n"
+
+    return StreamingResponse(flujo(), media_type="application/x-ndjson")
+
+
+@app.get("/salud")
+def salud():
+    return {"ok": True}
+
+
+@app.get("/guardadas")
+def guardadas():
+    """Recetas ya procesadas (respaldo para la demo)."""
+    return cache.listar()
+
+
+@app.post("/receta")
+def receta(p: Pedido):
+    return _transmitir({"url": p.url, "con_menu": p.con_menu, "despensa": p.despensa, "usar_cache": p.usar_cache})
+
+
+@app.post("/receta/archivo")
+def receta_archivo(video: UploadFile = File(...), con_menu: bool = Form(True)):
+    """Plan B cuando TikTok/Instagram bloquean la descarga: el usuario sube el video."""
+    carpeta = tempfile.mkdtemp(prefix="subido_")
+    ruta = os.path.join(carpeta, "video" + os.path.splitext(video.filename or ".mp4")[1])
+    with open(ruta, "wb") as f:
+        shutil.copyfileobj(video.file, f, length=1024 * 1024)
+    if os.path.getsize(ruta) > MAX_MB * 1024 * 1024:
+        shutil.rmtree(carpeta, ignore_errors=True)
+        return StreamingResponse(iter([json.dumps({"agente": "error", "mensaje": f"El video pesa más de {MAX_MB} MB"}) + "\n"]),
+                                 media_type="application/x-ndjson")
+    return _transmitir({"archivo": ruta, "con_menu": con_menu}, al_final=lambda: shutil.rmtree(carpeta, ignore_errors=True))

@@ -1,0 +1,8 @@
+fastapi==0.115.*
+uvicorn[standard]==0.32.*
+anthropic>=1.0
+yt-dlp
+faster-whisper==1.1.*
+python-dotenv
+python-multipart
+pytest
