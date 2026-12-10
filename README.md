@@ -51,6 +51,14 @@ cd api && pytest -q
 
 ## Despliegue
 
+**Opción A: todo en Vercel (un solo proyecto)**
+1. [vercel.com/new](https://vercel.com/new) → importa `Recetas-video` con **Root Directory en la raíz del repo**. Vercel lee `vercel.json` y crea dos servicios: `web` (Next.js) en `/` y `api` (contenedor con el `Dockerfile`, ffmpeg y Whisper) en `/api`.
+2. Variables de entorno del proyecto: `ANTHROPIC_API_KEY` y `MODELO=claude-opus-5-5`. **No** pongas `NEXT_PUBLIC_API_URL`: la web llama a `/api` del mismo dominio.
+3. Límites del plan Hobby: 5 min por receta y videos subidos de hasta 4.5 MB (para videos más pesados, usa el link).
+4. Revisa `https://<tu-app>.vercel.app/api/salud`.
+
+**Opción B: API en Render + web en Vercel** (pasos abajo)
+
 **API en Render**
 1. New → Blueprint → elige `Recetas-video`. Render lee `render.yaml` (Docker con ffmpeg y Whisper) y te pide la `ANTHROPIC_API_KEY`.
 2. Cuando termine, revisa `https://recetas-video-api.onrender.com/salud` (o el dominio que te asigne).

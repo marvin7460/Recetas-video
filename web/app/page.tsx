@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// En Vercel la API vive en el mismo dominio bajo /api. En local o con Render, define NEXT_PUBLIC_API_URL.
+const API = process.env.NEXT_PUBLIC_API_URL ?? "/api";
+const MAX_SUBIDA_MB = 4; // límite de cuerpo de las funciones de Vercel (4.5 MB)
 const AGENTES = [
   { id: "extractor", ico: "🎬", nombre: "Extractor" },
   { id: "chef", ico: "👩‍🍳", nombre: "Chef" },
@@ -78,6 +80,8 @@ export default function Inicio() {
       let r: Response;
       if (modo === "archivo" && !urlForzada) {
         if (!archivo) throw new Error("Elige un video");
+        if (API.startsWith("/") && archivo.size > MAX_SUBIDA_MB * 1024 * 1024)
+          throw new Error(`El video pesa más de ${MAX_SUBIDA_MB} MB. Recórtalo o mejor pega el link`);
         const fd = new FormData();
         fd.append("video", archivo);
         fd.append("con_menu", String(conMenu));
