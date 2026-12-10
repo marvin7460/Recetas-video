@@ -2,6 +2,13 @@
 
 Pega el link de un video de cocina (YouTube/TikTok) y un equipo de agentes con Claude te entrega la receta escrita, la lista del súper con precios y el menú de la semana. Proyecto para la Deskathon UNIAT 2026, temática "Agentes para todos".
 
+<p align="center">
+  <img src="docs/capturas/1-inicio.png" width="200">
+  <img src="docs/capturas/2-agentes-trabajando.png" width="200">
+  <img src="docs/capturas/4-lista-super.png" width="200">
+  <img src="docs/capturas/5-menu-semana.png" width="200">
+</p>
+
 ## Agentes
 
 | Agente | Qué hace | Herramientas |
