@@ -18,6 +18,18 @@ def _repetir_guardado(r: dict, avisar: Aviso) -> dict:
     return {**r, "costo_usd": 0.0, "desde_cache": True}
 
 
+def _describir(nombre: str, entrada: dict) -> str:
+    if nombre == "web_search":
+        return f"Buscando: {entrada.get('query', '')}"
+    if nombre == "paquetes_necesarios":
+        return f"Calculando cuánto comprar de {entrada.get('producto', '')}"
+    if nombre == "convertir_a_gramos":
+        return f"Convirtiendo {entrada.get('cantidad')} {entrada.get('unidad')} de {entrada.get('producto')}"
+    if nombre == "sumar_total":
+        return "Sumando el total"
+    return f"Usando {nombre}"
+
+
 def correr(url: str | None = None, archivo: str | None = None, con_menu: bool = True, despensa=None,
            avisar: Aviso = lambda *_: None, usar_cache: bool = True) -> dict:
     if url and usar_cache and (guardado := cache.leer(url)) and (guardado.get("menu") or not con_menu):
@@ -33,7 +45,7 @@ def correr(url: str | None = None, archivo: str | None = None, con_menu: bool = 
     avisar("chef", {"receta": receta})
 
     avisar("comprador", {"estado": "Buscando precios en el súper…"})
-    lista = comprador.comprar(receta, despensa)
+    lista = comprador.comprar(receta, despensa, al_usar=lambda n, e: avisar("comprador", {"estado": _describir(n, e)}))
     avisar("comprador", {"lista": lista})
 
     menu = None

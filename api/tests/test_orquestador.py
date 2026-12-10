@@ -12,7 +12,7 @@ def _parchar(monkeypatch, tmp_path, llamadas):
     monkeypatch.setattr(extractor, "extraer", lambda **k: llamadas.append("ext") or
                         {"titulo": "t", "descripcion": "", "transcripcion": "x", "frames": []})
     monkeypatch.setattr(chef, "cocinar", lambda e: llamadas.append("chef") or RECETA)
-    monkeypatch.setattr(comprador, "comprar", lambda r, d=None: {"articulos": [], "total_mxn": 0, "consejo_ahorro": ""})
+    monkeypatch.setattr(comprador, "comprar", lambda r, d=None, al_usar=None: {"articulos": [], "total_mxn": 0, "consejo_ahorro": ""})
     monkeypatch.setattr(planificador, "planear", lambda r: {"dias": [], "ingredientes_extra": []})
 
 
