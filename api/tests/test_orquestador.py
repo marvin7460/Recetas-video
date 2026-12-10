@@ -68,3 +68,20 @@ def test_rutas_con_prefijo_api_para_vercel(monkeypatch, tmp_path):
         assert c.get("/api/salud").json() == {"ok": True}
         r = c.post("/api/receta", json={"url": "https://youtu.be/yyyyyyyyyyy", "con_menu": False})
     assert r.text.splitlines()[-1].startswith('{"agente": "fin"')
+
+
+def test_latido_y_limite_de_tiempo(monkeypatch, tmp_path):
+    """Si un agente se tarda, la pantalla recibe latidos y al final un error, nunca se queda colgada."""
+    import threading
+    _parchar(monkeypatch, tmp_path, [])
+    suelta = threading.Event()
+    monkeypatch.setattr(extractor, "extraer", lambda **k: suelta.wait(5) or {})
+    import main
+    monkeypatch.setattr(main, "LATIDO_SEG", 0.05)
+    monkeypatch.setattr(main, "LIMITE_SEG", 0.3)
+    with TestClient(main.app) as c:
+        r = c.post("/receta", json={"url": "https://tiktok.com/lento"})
+    suelta.set()
+    lineas = [json.loads(l) for l in r.text.splitlines()]
+    assert any(l["agente"] == "latido" for l in lineas)
+    assert lineas[-1]["agente"] == "error" and "tardó demasiado" in lineas[-1]["mensaje"]

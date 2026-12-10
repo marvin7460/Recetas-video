@@ -5,6 +5,7 @@ import queue
 import shutil
 import tempfile
 import threading
+import time
 
 from dotenv import load_dotenv
 
@@ -33,6 +34,10 @@ class Pedido(BaseModel):
     usar_cache: bool = True
 
 
+LATIDO_SEG = float(os.getenv("LATIDO_SEG", "8"))
+LIMITE_SEG = float(os.getenv("LIMITE_SEG", "480"))
+
+
 def _transmitir(trabajo_kwargs: dict, al_final=lambda: None) -> StreamingResponse:
     """Corre el orquestador en un hilo y manda una línea JSON por evento."""
     q: queue.Queue = queue.Queue()
@@ -50,7 +55,20 @@ def _transmitir(trabajo_kwargs: dict, al_final=lambda: None) -> StreamingRespons
     threading.Thread(target=trabajo, daemon=True).start()
 
     def flujo():
-        while (ev := q.get()) is not None:
+        inicio = time.monotonic()
+        while True:
+            try:
+                ev = q.get(timeout=LATIDO_SEG)
+            except queue.Empty:
+                segundos = int(time.monotonic() - inicio)
+                if segundos > LIMITE_SEG:
+                    ev = {"agente": "error", "mensaje": "Esto tardó demasiado. Prueba con un video más corto o vuelve a intentar"}
+                    yield json.dumps(ev, ensure_ascii=False) + "\n"
+                    return
+                # Latido: mantiene viva la conexión y le dice a la pantalla que seguimos trabajando.
+                ev = {"agente": "latido", "segundos": segundos}
+            if ev is None:
+                return
             yield json.dumps(ev, ensure_ascii=False) + "\n"
 
     return StreamingResponse(flujo(), media_type="application/x-ndjson")

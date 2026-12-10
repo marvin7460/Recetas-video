@@ -16,7 +16,9 @@ type Receta = { nombre: string; porciones: number; tiempo_minutos: number; ingre
 type Articulo = { producto: string; presentacion: string; precio_mxn: number; tienda: string; fuente: string };
 type Lista = { articulos: Articulo[]; total_mxn: number; consejo_ahorro: string };
 type Menu = { dias: { dia: string; comida: string; reusa: string[] }[]; ingredientes_extra: string[] };
-type Evento = { agente: string; estado?: string; receta?: Receta; lista?: Lista; menu?: Menu; resultado?: any; mensaje?: string };
+type Evento = { agente: string; estado?: string; receta?: Receta; lista?: Lista; menu?: Menu; resultado?: any; mensaje?: string; segundos?: number };
+// Si el servidor no manda nada en este tiempo, asumimos que se cayó (manda un latido cada 8 s).
+const SIN_RESPUESTA_MS = 45_000;
 type Estado = "espera" | "trabajando" | "listo";
 
 export default function Inicio() {
@@ -27,6 +29,7 @@ export default function Inicio() {
   const [conMenu, setConMenu] = useState(true);
   const [estados, setEstados] = useState<Record<string, Estado>>({});
   const [mensaje, setMensaje] = useState("");
+  const [segundos, setSegundos] = useState(0);
   const [receta, setReceta] = useState<Receta | null>(null);
   const [lista, setLista] = useState<Lista | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
@@ -56,6 +59,7 @@ export default function Inicio() {
   }
 
   function procesar(ev: Evento) {
+    if (ev.agente === "latido") { setSegundos(ev.segundos ?? 0); return; }
     if (ev.estado) { marcar(ev.agente, "trabajando"); setMensaje(ev.estado); }
     if (ev.receta) { setReceta(ev.receta); setPorciones(ev.receta.porciones); marcar("chef", "listo"); }
     if (ev.lista) { setLista(ev.lista); marcar("comprador", "listo"); }
@@ -71,12 +75,20 @@ export default function Inicio() {
   async function enviar(e?: React.FormEvent, urlForzada?: string) {
     e?.preventDefault();
     setEstados({}); setReceta(null); setLista(null); setMenu(null); setCosto(null);
-    setComprados(new Set()); setError(""); setMensaje(""); setCargando(true);
+    setComprados(new Set()); setError(""); setMensaje(""); setSegundos(0); setCargando(true);
     setFormAbierto(false);
     // En celular el progreso queda abajo del teclado/formulario: lo traemos a la vista.
     setTimeout(() => refAgentes.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     const items = despensa.split(",").map((s) => s.trim()).filter(Boolean);
+    const corte = new AbortController();
+    let vigia: ReturnType<typeof setTimeout> | undefined;
+    const vigilar = () => {
+      clearTimeout(vigia);
+      vigia = setTimeout(() => corte.abort(), SIN_RESPUESTA_MS);
+    };
+    let terminado = false;
     try {
+      vigilar();
       let r: Response;
       if (modo === "archivo" && !urlForzada) {
         if (!archivo) throw new Error("Elige un video");
@@ -85,12 +97,13 @@ export default function Inicio() {
         const fd = new FormData();
         fd.append("video", archivo);
         fd.append("con_menu", String(conMenu));
-        r = await fetch(`${API}/receta/archivo`, { method: "POST", body: fd });
+        r = await fetch(`${API}/receta/archivo`, { method: "POST", body: fd, signal: corte.signal });
       } else {
         r = await fetch(`${API}/receta`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: urlForzada ?? url, con_menu: conMenu, despensa: items }),
+          signal: corte.signal,
         });
       }
       if (r.status === 404)
@@ -102,17 +115,27 @@ export default function Inicio() {
       while (true) {
         const { value, done } = await lector.read();
         if (done) break;
+        vigilar();
         buf += dec.decode(value, { stream: true });
         const lineas = buf.split("\n");
         buf = lineas.pop() ?? "";
-        for (const l of lineas.filter(Boolean)) procesar(JSON.parse(l));
+        for (const l of lineas.filter(Boolean)) {
+          const ev: Evento = JSON.parse(l);
+          if (ev.agente === "fin" || ev.agente === "error") terminado = true;
+          procesar(ev);
+        }
       }
+      if (!terminado)
+        throw new Error("El servidor se cortó a medio camino (a veces pasa en el plan gratis con videos largos). Vuelve a intentar");
     } catch (err: any) {
-      const msg = err?.message ?? String(err);
+      const msg = err?.name === "AbortError"
+        ? "El servidor dejó de responder. Vuelve a intentar; si se repite, prueba con un video más corto"
+        : err?.message ?? String(err);
       setError(/failed to fetch|load failed|networkerror/i.test(msg)
         ? "No pudimos conectar con el servidor. Si es la primera receta del día, espera un minuto a que despierte y vuelve a intentar"
         : msg);
     } finally {
+      clearTimeout(vigia);
       setCargando(false);
     }
   }
@@ -176,7 +199,7 @@ export default function Inicio() {
               </div>
             ))}
           </div>
-          <div className="estado">{mensaje}</div>
+          <div className="estado">{mensaje}{cargando && segundos >= 15 && ` (${segundos} s)`}</div>
         </section>
       )}
 

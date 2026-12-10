@@ -36,8 +36,8 @@ def correr(url: str | None = None, archivo: str | None = None, con_menu: bool = 
         return _repetir_guardado(guardado, avisar)
 
     reiniciar_uso()
-    avisar("extractor", {"estado": "Descargando y escuchando el video…" if url else "Escuchando tu video…"})
-    ext = extractor.extraer(url=url, archivo=archivo)
+    avisar("extractor", {"estado": "Descargando el video…" if url else "Abriendo tu video…"})
+    ext = extractor.extraer(url=url, archivo=archivo, estado=lambda t: avisar("extractor", {"estado": t}))
     avisar("extractor", {"estado": f"Listo: {len(ext['transcripcion'])} caracteres de audio y {len(ext['frames'])} imágenes."})
 
     avisar("chef", {"estado": "Escribiendo la receta…"})
