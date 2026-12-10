@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 const AGENTES = [
@@ -34,6 +34,8 @@ export default function Inicio() {
   const [cargando, setCargando] = useState(false);
   const [porciones, setPorciones] = useState(0);
   const [incrustado, setIncrustado] = useState(false);
+  const [formAbierto, setFormAbierto] = useState(true);
+  const refAgentes = useRef<HTMLElement>(null);
   const [guardadas, setGuardadas] = useState<{ url: string; nombre: string }[]>([]);
 
   useEffect(() => {
@@ -68,6 +70,9 @@ export default function Inicio() {
     e?.preventDefault();
     setEstados({}); setReceta(null); setLista(null); setMenu(null); setCosto(null);
     setComprados(new Set()); setError(""); setMensaje(""); setCargando(true);
+    setFormAbierto(false);
+    // En celular el progreso queda abajo del teclado/formulario: lo traemos a la vista.
+    setTimeout(() => refAgentes.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     const items = despensa.split(",").map((s) => s.trim()).filter(Boolean);
     try {
       let r: Response;
@@ -116,7 +121,14 @@ export default function Inicio() {
   }
 
   const factor = receta && receta.porciones > 0 && porciones > 0 ? porciones / receta.porciones : 1;
-  const redondear = (n: number) => (n * factor < 10 ? Math.round(n * factor * 4) / 4 : Math.round(n * factor));
+  const FRACCION: Record<number, string> = { 0.25: "¼", 0.5: "½", 0.75: "¾" };
+  const cantidad = (n: number) => {
+    const v = n * factor < 10 ? Math.round(n * factor * 4) / 4 : Math.round(n * factor);
+    const entero = Math.floor(v), fr = FRACCION[v - entero];
+    return fr ? `${entero || ""}${fr}` : String(v);
+  };
+  const ABREV = new Set(["g", "kg", "ml", "l", "cda", "cdita", "gr"]);
+  const unidad = (u: string, n: number) => (n * factor > 1 && !ABREV.has(u.toLowerCase()) && !u.endsWith("s") ? (/[aeiou]$/i.test(u) ? u + "s" : u + "es") : u);
 
   const pendiente = lista ? lista.articulos.reduce((s, a, i) => s + (comprados.has(i) ? 0 : a.precio_mxn), 0) : 0;
 
@@ -125,7 +137,13 @@ export default function Inicio() {
       {!incrustado && <h1>🍲 Recetas-video</h1>}
       {!incrustado && <p className="sub">Pega el link de un video de cocina y te damos la receta, la lista del súper con precios y tu menú de la semana.</p>}
 
-      <form onSubmit={enviar} className="tarjeta" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {!formAbierto && (
+        <div className="tarjeta compacto">
+          <span className="recorte">{modo === "link" ? url : archivo?.name}</span>
+          <button type="button" className="sec" disabled={cargando} onClick={() => setFormAbierto(true)}>Otra receta</button>
+        </div>
+      )}
+      {formAbierto && <form onSubmit={enviar} className="tarjeta" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div className="pestanas">
           <button type="button" className={modo === "link" ? "activa" : ""} onClick={() => setModo("link")}>Pegar link</button>
           <button type="button" className={modo === "archivo" ? "activa" : ""} onClick={() => setModo("archivo")}>Subir video</button>
@@ -138,10 +156,10 @@ export default function Inicio() {
         <input type="text" value={despensa} onChange={(e) => setDespensa(e.target.value)} placeholder="¿Qué ya tienes en casa? (ej. sal, aceite, cebolla)" />
         <label><input type="checkbox" checked={conMenu} onChange={(e) => setConMenu(e.target.checked)} /> Armar también el menú de la semana</label>
         <button disabled={cargando}>{cargando ? "Cocinando…" : "Sacar receta"}</button>
-      </form>
+      </form>}
 
       {(cargando || Object.keys(estados).length > 0) && (
-        <section className="tarjeta">
+        <section className="tarjeta" ref={refAgentes}>
           <div className="agentes">
             {AGENTES.map((a) => (
               <div key={a.id} className={`agente ${estados[a.id] ?? ""}`}>
@@ -167,7 +185,7 @@ export default function Inicio() {
           </p>
           <h3>Ingredientes</h3>
           <ul>{receta.ingredientes.map((g, i) => (
-            <li key={i}>{redondear(g.cantidad)} {g.unidad} {g.nombre}{g.inferido && <span className="etq">visto en el video</span>}</li>
+            <li key={i}>{cantidad(g.cantidad)} {unidad(g.unidad, g.cantidad)} {g.nombre}{g.inferido && <span className="etq">visto en el video</span>}</li>
           ))}</ul>
           <h3>Pasos</h3>
           <ol>{receta.pasos.map((p, i) => <li key={i} style={{ marginBottom: 6 }}>{p}</li>)}</ol>
@@ -187,9 +205,9 @@ export default function Inicio() {
               <span className="precio">${a.precio_mxn.toFixed(0)}</span>
             </label>
           ))}
-          <p><b>Total: ${lista.total_mxn.toFixed(0)} MXN</b>{comprados.size > 0 && <> · Te falta: ${pendiente.toFixed(0)}</>}</p>
+          <p><b>Total: ${lista.total_mxn.toFixed(0)} MXN</b></p>
           <p>💡 {lista.consejo_ahorro}</p>
-          <button type="button" className="sec" onClick={compartir}>Mandar lista por WhatsApp</button>
+          <p className="tienda">Toca un producto cuando ya lo tengas en el carrito.</p>
         </section>
       )}
 
@@ -201,6 +219,13 @@ export default function Inicio() {
           ))}</ul>
           {menu.ingredientes_extra.length > 0 && <p>Para la semana compra además: {menu.ingredientes_extra.join(", ")}.</p>}
         </section>
+      )}
+
+      {lista && (
+        <div className="barra">
+          <span><b>Te falta ${pendiente.toFixed(0)}</b><br /><small>de ${lista.total_mxn.toFixed(0)} MXN</small></span>
+          <button type="button" onClick={compartir}>Mandar por WhatsApp</button>
+        </div>
       )}
 
       {costo !== null && !incrustado && <p className="pie">Costo de IA de esta receta: ${costo.toFixed(2)} USD</p>}

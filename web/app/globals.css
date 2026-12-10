@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
 body { font-family: system-ui, sans-serif; margin: 0; background: #fffaf3; color: #2b2118; }
-main { max-width: 720px; margin: 0 auto; padding: 20px 16px 60px; }
+main { max-width: 720px; margin: 0 auto; padding: 20px 16px calc(110px + env(safe-area-inset-bottom)); }
 h1 { margin: 0 0 4px; font-size: 28px; }
 .sub { margin: 0 0 18px; color: #6b5a48; }
 .tarjeta { background: #fff; border: 1px solid #eadfce; border-radius: 14px; padding: 16px; margin: 14px 0; }
@@ -22,8 +22,17 @@ button.sec { background: #f1e6d8; color: #2b2118; }
 .lista .precio { margin-left: auto; font-weight: 600; white-space: nowrap; }
 .lista .tienda { font-size: 12px; color: #8a7966; }
 .tachado { text-decoration: line-through; opacity: .5; }
-.etq { font-size: 11px; background: #fff3bf; padding: 1px 6px; border-radius: 6px; margin-left: 4px; }
+.etq { white-space: nowrap; font-size: 11px; background: #fff3bf; padding: 1px 6px; border-radius: 6px; margin-left: 4px; }
 .error { color: #c92a2a; }
 .fila { display: flex; gap: 8px; flex-wrap: wrap; }
 .pie { font-size: 13px; color: #8a7966; text-align: center; }
 @media (max-width: 480px) { .agentes { grid-template-columns: repeat(2, 1fr); } }
+.compacto { display: flex; gap: 10px; align-items: center; padding: 10px 12px; }
+.compacto button { padding: 8px 12px; font-size: 14px; white-space: nowrap; }
+.recorte { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6b5a48; font-size: 14px; }
+.barra { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 12px; align-items: center; justify-content: space-between;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #2b2118; color: #fff; box-shadow: 0 -4px 16px rgba(0,0,0,.15); }
+.barra small { opacity: .75; }
+.barra button { background: #25d366; color: #0b3d1e; padding: 12px 16px; }
+.lista label { min-height: 48px; }
+input[type=checkbox] { width: 22px; height: 22px; accent-color: #d9480f; flex-shrink: 0; }
