@@ -40,5 +40,15 @@ cd api && pytest -q
 
 ## Despliegue
 
-- `api/` en Railway con el `Dockerfile` (incluye ffmpeg).
-- `web/` en Vercel, con `NEXT_PUBLIC_API_URL` apuntando a Railway.
+**API en Railway**
+1. New Project → Deploy from GitHub repo → `Recetas-video`.
+2. En Settings, pon **Root Directory** = `api` (usa `api/railway.json` y el `Dockerfile` con ffmpeg y Whisper).
+3. Variables: `ANTHROPIC_API_KEY`, `MODELO=claude-opus-5-5`, `CORS_ORIGEN=https://<tu-app>.vercel.app`.
+4. Settings → Networking → Generate Domain. Revisa `https://<dominio>/salud`.
+
+**Web en Vercel**
+1. Add New → Project → `Recetas-video`, **Root Directory** = `web`.
+2. Variable `NEXT_PUBLIC_API_URL=https://<dominio-de-railway>`.
+3. Deploy. Para meterla en un panel o iframe usa `https://<tu-app>.vercel.app/?embed=1`.
+
+**Antes de la demo:** procesa 3 videos con la app ya desplegada y haz commit de `api/guardadas/` para que queden como respaldo.
