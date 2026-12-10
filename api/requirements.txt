@@ -7,3 +7,4 @@ requests  # faster-whisper la importa y huggingface_hub ya no la instala
 python-dotenv
 python-multipart
 pytest
+httpx  # lo usa el TestClient de las pruebas
