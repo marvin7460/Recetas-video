@@ -58,3 +58,13 @@ def test_cors_acepta_panel_deska(monkeypatch, tmp_path):
         r = c.options("/receta", headers={"Origin": "null", "Access-Control-Request-Method": "POST",
                                            "Access-Control-Request-Headers": "content-type"})
     assert r.headers["access-control-allow-origin"] == "*"
+
+
+def test_rutas_con_prefijo_api_para_vercel(monkeypatch, tmp_path):
+    _parchar(monkeypatch, tmp_path, [])
+    import main
+    with TestClient(main.app) as c:
+        assert c.get("/salud").json() == {"ok": True}
+        assert c.get("/api/salud").json() == {"ok": True}
+        r = c.post("/api/receta", json={"url": "https://youtu.be/yyyyyyyyyyy", "con_menu": False})
+    assert r.text.splitlines()[-1].startswith('{"agente": "fin"')

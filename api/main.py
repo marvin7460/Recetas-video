@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from fastapi import FastAPI, File, Form, UploadFile  # noqa: E402
+from fastapi import APIRouter, FastAPI, File, Form, UploadFile  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import StreamingResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
@@ -21,6 +21,7 @@ app = FastAPI(title="Recetas-video")
 # "*" sin cookies: el panel de Deska corre con origen opaco (Origin: null) y solo acepta
 # respuestas con Access-Control-Allow-Origin: *. La API no usa sesiones, así que es seguro.
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+rutas = APIRouter()
 
 MAX_MB = 80
 
@@ -55,23 +56,23 @@ def _transmitir(trabajo_kwargs: dict, al_final=lambda: None) -> StreamingRespons
     return StreamingResponse(flujo(), media_type="application/x-ndjson")
 
 
-@app.get("/salud")
+@rutas.get("/salud")
 def salud():
     return {"ok": True}
 
 
-@app.get("/guardadas")
+@rutas.get("/guardadas")
 def guardadas():
     """Recetas ya procesadas (respaldo para la demo)."""
     return cache.listar()
 
 
-@app.post("/receta")
+@rutas.post("/receta")
 def receta(p: Pedido):
     return _transmitir({"url": p.url, "con_menu": p.con_menu, "despensa": p.despensa, "usar_cache": p.usar_cache})
 
 
-@app.post("/receta/archivo")
+@rutas.post("/receta/archivo")
 def receta_archivo(video: UploadFile = File(...), con_menu: bool = Form(True)):
     """Plan B cuando TikTok/Instagram bloquean la descarga: el usuario sube el video."""
     carpeta = tempfile.mkdtemp(prefix="subido_")
@@ -83,3 +84,8 @@ def receta_archivo(video: UploadFile = File(...), con_menu: bool = Form(True)):
         return StreamingResponse(iter([json.dumps({"agente": "error", "mensaje": f"El video pesa más de {MAX_MB} MB"}) + "\n"]),
                                  media_type="application/x-ndjson")
     return _transmitir({"archivo": ruta, "con_menu": con_menu}, al_final=lambda: shutil.rmtree(carpeta, ignore_errors=True))
+
+
+# Las mismas rutas en la raíz (Render, local) y bajo /api (Vercel Services no quita el prefijo de la URL).
+app.include_router(rutas)
+app.include_router(rutas, prefix="/api")
