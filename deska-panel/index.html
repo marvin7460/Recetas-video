@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <main>
+    <form id="forma">
+      <input id="url" type="url" placeholder="Link de YouTube o TikTok" required>
+      <label class="chico"><input id="menu" type="checkbox" checked> Menú de la semana</label>
+      <button id="boton">Sacar receta</button>
+    </form>
+    <section id="agentes" class="oculto">
+      <div class="agentes">
+        <div class="agente" data-id="extractor">🎬<br>Extractor</div>
+        <div class="agente" data-id="chef">👩‍🍳<br>Chef</div>
+        <div class="agente" data-id="comprador">🛒<br>Comprador</div>
+        <div class="agente" data-id="planificador">📅<br>Planificador</div>
+      </div>
+      <p id="estado" class="chico"></p>
+    </section>
+    <p id="error" class="error oculto"></p>
+    <section id="receta" class="oculto"></section>
+    <section id="lista" class="oculto"></section>
+    <section id="menuSemana" class="oculto"></section>
+  </main>
+  <script src="/__deska/sdk.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

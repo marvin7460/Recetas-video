@@ -12,6 +12,10 @@ Pega el link de un video de cocina (YouTube/TikTok) y un equipo de agentes con C
 | Planificador | Menú de 7 días que reaprovecha los ingredientes | Claude |
 | Orquestador | Corre a los agentes en orden y transmite el progreso a la pantalla | FastAPI streaming |
 
+## Panel de Deska
+
+La carpeta `deska-panel/` es la misma app como panel de comunidad de Deska, con acciones para que Dex y las tareas cocinen videos y consulten la lista. Ver `deska-panel/README.md`.
+
 ## Correr en local
 
 ```bash
@@ -43,7 +47,7 @@ cd api && pytest -q
 **API en Railway**
 1. New Project → Deploy from GitHub repo → `Recetas-video`.
 2. En Settings, pon **Root Directory** = `api` (usa `api/railway.json` y el `Dockerfile` con ffmpeg y Whisper).
-3. Variables: `ANTHROPIC_API_KEY`, `MODELO=claude-opus-5-5`, `CORS_ORIGEN=https://<tu-app>.vercel.app`.
+3. Variables: `ANTHROPIC_API_KEY`, `MODELO=claude-opus-5-5`.
 4. Settings → Networking → Generate Domain. Revisa `https://<dominio>/salud`.
 
 **Web en Vercel**

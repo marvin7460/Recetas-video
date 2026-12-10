@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "id": "recetas-video",
+  "name": "Recetas-video",
+  "version": "0.1.0",
+  "description": "Pega un video de cocina y un equipo de agentes te da la receta, la lista del súper con precios y el menú.",
+  "author": "Marvin Alonso",
+  "icon": "icon.svg",
+  "color": "#d9480f",
+  "category": "productivity",
+  "permissions": ["notify", "clipboard-write", "agent"],
+  "network": ["recetas-video-api.up.railway.app"],
+  "sdk": 8,
+  "contributes": {
+    "panel": { "entry": "index.html", "scope": "workspace", "size": { "width": 460, "height": 720 } }
+  },
+  "agent": {
+    "summary": "Convierte videos de cocina en recetas y listas del súper. Guarda la última receta y lo que falta comprar.",
+    "actions": [
+      {
+        "name": "cocinar_video",
+        "description": "Empieza a sacar la receta, la lista del súper y el menú de un video de YouTube o TikTok. Tarda 1 o 2 minutos; luego usa leer_receta.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": {
+            "url": { "type": "string", "maxLength": 500 },
+            "con_menu": { "type": "boolean" }
+          },
+          "required": ["url"]
+        }
+      },
+      {
+        "name": "leer_receta",
+        "description": "Lee la última receta: estado del trabajo, nombre, porciones, ingredientes y pasos.",
+        "kind": "read",
+        "input": { "type": "object" },
+        "output": {
+          "type": "object",
+          "properties": {
+            "estado": { "type": "string", "maxLength": 300 },
+            "nombre": { "type": "string", "maxLength": 200 },
+            "porciones": { "type": "integer" },
+            "ingredientes": { "type": "array", "maxItems": 60, "items": { "type": "string", "maxLength": 200 } },
+            "pasos": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 1000 } }
+          },
+          "required": ["estado"]
+        }
+      },
+      {
+        "name": "leer_lista_super",
+        "description": "Lee la lista del súper de la última receta, con precios en MXN y lo que ya se marcó como comprado.",
+        "kind": "read",
+        "input": { "type": "object" },
+        "output": {
+          "type": "object",
+          "properties": {
+            "articulos": {
+              "type": "array", "maxItems": 60,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "producto": { "type": "string", "maxLength": 200 },
+                  "precio_mxn": { "type": "number" },
+                  "comprado": { "type": "boolean" }
+                },
+                "required": ["producto", "precio_mxn", "comprado"]
+              }
+            },
+            "total_mxn": { "type": "number" },
+            "falta_mxn": { "type": "number" }
+          },
+          "required": ["articulos", "total_mxn", "falta_mxn"]
+        }
+      },
+      {
+        "name": "marcar_comprado",
+        "description": "Marca o desmarca un producto de la lista del súper como comprado.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": {
+            "producto": { "type": "string", "maxLength": 200 },
+            "comprado": { "type": "boolean" }
+          },
+          "required": ["producto", "comprado"]
+        }
+      }
+    ]
+  }
+}
