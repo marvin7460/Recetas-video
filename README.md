@@ -50,6 +50,11 @@ cd api && pytest -q
 3. Variables: `ANTHROPIC_API_KEY`, `MODELO=claude-opus-5-5`.
 4. Settings → Networking → Generate Domain. Revisa `https://<dominio>/salud`.
 
+**API en Render (alternativa a Railway)**
+1. New → Blueprint → `Recetas-video`. Render lee `render.yaml` y te pide la `ANTHROPIC_API_KEY`.
+2. El plan gratis se duerme tras 15 min sin uso y tarda ~1 min en despertar: abre `https://<servicio>.onrender.com/salud` un par de minutos antes de la demo.
+3. Usa ese dominio en `NEXT_PUBLIC_API_URL` y en el panel de Deska.
+
 **Web en Vercel**
 1. Add New → Project → `Recetas-video`, **Root Directory** = `web`.
 2. Variable `NEXT_PUBLIC_API_URL=https://<dominio-de-railway>`.

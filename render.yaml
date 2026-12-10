@@ -1,0 +1,16 @@
+# Blueprint de Render: New → Blueprint → elige este repo.
+services:
+  - type: web
+    name: recetas-video-api
+    runtime: docker
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    plan: free            # cambia a "starter" si Whisper se queda sin memoria
+    healthCheckPath: /salud
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false       # Render te la pide al crear el servicio
+      - key: MODELO
+        value: claude-opus-5-5
+      - key: WHISPER_MODELO
+        value: tiny       # el plan gratis tiene 512 MB de RAM
