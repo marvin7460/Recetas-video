@@ -9,7 +9,7 @@
   "color": "#d9480f",
   "category": "productivity",
   "permissions": ["notify", "clipboard-write", "agent"],
-  "network": ["recetas-video-api.up.railway.app"],
+  "network": ["recetas-video-api.onrender.com"],
   "sdk": 8,
   "contributes": {
     "panel": { "entry": "index.html", "scope": "workspace", "size": { "width": 460, "height": 720 } }

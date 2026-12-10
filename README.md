@@ -2,6 +2,13 @@
 
 Pega el link de un video de cocina (YouTube/TikTok) y un equipo de agentes con Claude te entrega la receta escrita, la lista del súper con precios y el menú de la semana. Proyecto para la Deskathon UNIAT 2026, temática "Agentes para todos".
 
+<p align="center">
+  <img src="docs/capturas/1-inicio.png" width="200">
+  <img src="docs/capturas/2-agentes-trabajando.png" width="200">
+  <img src="docs/capturas/4-lista-super.png" width="200">
+  <img src="docs/capturas/5-menu-semana.png" width="200">
+</p>
+
 ## Agentes
 
 | Agente | Qué hace | Herramientas |
@@ -44,15 +51,14 @@ cd api && pytest -q
 
 ## Despliegue
 
-**API en Railway**
-1. New Project → Deploy from GitHub repo → `Recetas-video`.
-2. En Settings, pon **Root Directory** = `api` (usa `api/railway.json` y el `Dockerfile` con ffmpeg y Whisper).
-3. Variables: `ANTHROPIC_API_KEY`, `MODELO=claude-opus-5-5`.
-4. Settings → Networking → Generate Domain. Revisa `https://<dominio>/salud`.
+**API en Render**
+1. New → Blueprint → elige `Recetas-video`. Render lee `render.yaml` (Docker con ffmpeg y Whisper) y te pide la `ANTHROPIC_API_KEY`.
+2. Cuando termine, revisa `https://recetas-video-api.onrender.com/salud` (o el dominio que te asigne).
+3. El plan gratis se duerme tras 15 min sin uso y tarda ~1 min en despertar: abre `/salud` un par de minutos antes de la demo. Si Whisper se queda sin memoria (512 MB), sube a Starter.
 
 **Web en Vercel**
 1. Add New → Project → `Recetas-video`, **Root Directory** = `web`.
-2. Variable `NEXT_PUBLIC_API_URL=https://<dominio-de-railway>`.
+2. Variable `NEXT_PUBLIC_API_URL=https://recetas-video-api.onrender.com`.
 3. Deploy. Para meterla en un panel o iframe usa `https://<tu-app>.vercel.app/?embed=1`.
 
-**Antes de la demo:** procesa 3 videos con la app ya desplegada y haz commit de `api/guardadas/` para que queden como respaldo.
+**Antes de la demo:** procesa 3 videos en local (`uvicorn` en tu compu) y haz commit de `api/guardadas/`. Render borra el disco en cada deploy, así que el respaldo debe ir en el repo.

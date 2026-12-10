@@ -9,6 +9,6 @@ Versión de Recetas-video como panel de comunidad para [Deska](https://deska.dev
 ## Antes de cargarlo
 
 1. Despliega la API (ver README principal).
-2. Cambia `API` en `app.js` y el host en `panel.json > network` por tu dominio de Railway. Deben coincidir exactamente.
+2. Cambia `API` en `app.js` y el host en `panel.json > network` por tu dominio de Render (por defecto `recetas-video-api.onrender.com`). Deben coincidir exactamente.
 3. En Deska: *Build a panel* → *Load a folder* → elige esta carpeta.
 4. Para enviarlo a revisión agrega 1 a 5 capturas en `screenshots/` y sube `version` en cada envío.

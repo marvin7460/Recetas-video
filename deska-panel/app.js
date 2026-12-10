@@ -1,6 +1,6 @@
 // Panel de Deska para Recetas-video.
-// Cambia API por el dominio de tu backend en Railway (y el mismo host en panel.json > network).
-const API = 'https://recetas-video-api.up.railway.app'
+// Cambia API por el dominio de tu backend en Render (y el mismo host en panel.json > network).
+const API = 'https://recetas-video-api.onrender.com'
 const ORDEN = ['extractor', 'chef', 'comprador', 'planificador']
 const $ = (id) => document.getElementById(id)
 
@@ -15,6 +15,18 @@ async function guardar() {
 // ---------- Pintar ----------
 function esc(s) {
   return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+}
+
+const FRACCION = { 0.25: '¼', 0.5: '½', 0.75: '¾' }
+const ABREV = new Set(['g', 'kg', 'ml', 'l', 'cda', 'cdita', 'gr'])
+function cantidad(n) {
+  const v = n < 10 ? Math.round(n * 4) / 4 : Math.round(n)
+  const entero = Math.floor(v), fr = FRACCION[v - entero]
+  return fr ? `${entero || ''}${fr}` : String(v)
+}
+function unidad(u, n) {
+  if (n <= 1 || ABREV.has(u.toLowerCase()) || u.endsWith('s')) return u
+  return /[aeiou]$/i.test(u) ? u + 's' : u + 'es'
 }
 
 function marcarAgente(id, estado) {
@@ -40,7 +52,7 @@ function pintar() {
     $('receta').innerHTML = `<h2>${esc(receta.nombre)}</h2>
       <p class="chico">${receta.porciones} porciones · ${receta.tiempo_minutos} min</p>
       <h3>Ingredientes</h3><ul>${receta.ingredientes.map((g) =>
-        `<li>${g.cantidad} ${esc(g.unidad)} ${esc(g.nombre)}${g.inferido ? ' <span class="chico">(visto en el video)</span>' : ''}</li>`).join('')}</ul>
+        `<li>${cantidad(g.cantidad)} ${esc(unidad(g.unidad, g.cantidad))} ${esc(g.nombre)}${g.inferido ? ' <span class="chico">(visto en el video)</span>' : ''}</li>`).join('')}</ul>
       <h3>Pasos</h3><ol>${receta.pasos.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>`
   }
   $('lista').classList.toggle('oculto', !lista)
