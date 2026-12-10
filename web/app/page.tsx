@@ -17,8 +17,7 @@ type Articulo = { producto: string; presentacion: string; precio_mxn: number; ti
 type Lista = { articulos: Articulo[]; total_mxn: number; consejo_ahorro: string };
 type Menu = { dias: { dia: string; comida: string; reusa: string[] }[]; ingredientes_extra: string[] };
 type Evento = { agente: string; estado?: string; receta?: Receta; lista?: Lista; menu?: Menu; resultado?: any; mensaje?: string; segundos?: number };
-// Si el servidor no manda nada en este tiempo, asumimos que se cayó (manda un latido cada 8 s).
-const SIN_RESPUESTA_MS = 45_000;
+
 type Estado = "espera" | "trabajando" | "listo";
 
 export default function Inicio() {
@@ -74,21 +73,15 @@ export default function Inicio() {
 
   async function enviar(e?: React.FormEvent, urlForzada?: string) {
     e?.preventDefault();
+    if (cargando) return; // nunca dos pedidos a la vez: cada uno cuesta
     setEstados({}); setReceta(null); setLista(null); setMenu(null); setCosto(null);
     setComprados(new Set()); setError(""); setMensaje(""); setSegundos(0); setCargando(true);
     setFormAbierto(false);
     // En celular el progreso queda abajo del teclado/formulario: lo traemos a la vista.
     setTimeout(() => refAgentes.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     const items = despensa.split(",").map((s) => s.trim()).filter(Boolean);
-    const corte = new AbortController();
-    let vigia: ReturnType<typeof setTimeout> | undefined;
-    const vigilar = () => {
-      clearTimeout(vigia);
-      vigia = setTimeout(() => corte.abort(), SIN_RESPUESTA_MS);
-    };
-    let terminado = false;
     try {
-      vigilar();
+      // 1) Pedimos el trabajo: la API responde al instante con un id y cocina en segundo plano.
       let r: Response;
       if (modo === "archivo" && !urlForzada) {
         if (!archivo) throw new Error("Elige un video");
@@ -97,45 +90,47 @@ export default function Inicio() {
         const fd = new FormData();
         fd.append("video", archivo);
         fd.append("con_menu", String(conMenu));
-        r = await fetch(`${API}/receta/archivo`, { method: "POST", body: fd, signal: corte.signal });
+        r = await fetch(`${API}/trabajos/archivo`, { method: "POST", body: fd });
       } else {
-        r = await fetch(`${API}/receta`, {
+        r = await fetch(`${API}/trabajos`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ url: urlForzada ?? url, con_menu: conMenu, despensa: items }),
-          signal: corte.signal,
         });
       }
       if (r.status === 404)
         throw new Error("No encontramos el servidor de recetas. Revisa que NEXT_PUBLIC_API_URL apunte a la API");
-      if (!r.ok || !r.body) throw new Error(`El servidor respondió ${r.status}`);
-      const lector = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
+      if (!r.ok) throw new Error((await r.json().catch(() => null))?.detail ?? `El servidor respondió ${r.status}`);
+      const { id, repetido } = await r.json();
+      if (repetido) setMensaje("Ese video ya se está cocinando, te mostramos cómo va…");
+
+      // 2) Preguntamos cómo va cada 2 s. Si una consulta falla por la red, reintentamos sin volver a cobrar.
+      let desde = 0, fallos = 0;
       while (true) {
-        const { value, done } = await lector.read();
-        if (done) break;
-        vigilar();
-        buf += dec.decode(value, { stream: true });
-        const lineas = buf.split("\n");
-        buf = lineas.pop() ?? "";
-        for (const l of lineas.filter(Boolean)) {
-          const ev: Evento = JSON.parse(l);
-          if (ev.agente === "fin" || ev.agente === "error") terminado = true;
-          procesar(ev);
+        await new Promise((ok) => setTimeout(ok, 2000));
+        let v: any;
+        try {
+          const rv = await fetch(`${API}/trabajos/${id}?desde=${desde}`);
+          if (rv.status === 404) throw new Error("El servidor se reinició y perdió este trabajo. Vuelve a intentar");
+          if (!rv.ok) throw new Error(`El servidor respondió ${rv.status}`);
+          v = await rv.json();
+          fallos = 0;
+        } catch (err: any) {
+          if (/reinició/.test(err?.message) || ++fallos > 10) throw err;
+          continue;
         }
+        for (const ev of v.eventos as Evento[]) procesar(ev);
+        desde = v.total_eventos;
+        setSegundos(v.segundos);
+        if (v.estado === "listo") { procesar({ agente: "fin", resultado: v.resultado }); break; }
+        if (v.estado === "error") throw new Error(v.mensaje);
       }
-      if (!terminado)
-        throw new Error("El servidor se cortó a medio camino (a veces pasa en el plan gratis con videos largos). Vuelve a intentar");
     } catch (err: any) {
-      const msg = err?.name === "AbortError"
-        ? "El servidor dejó de responder. Vuelve a intentar; si se repite, prueba con un video más corto"
-        : err?.message ?? String(err);
+      const msg = err?.message ?? String(err);
       setError(/failed to fetch|load failed|networkerror/i.test(msg)
         ? "No pudimos conectar con el servidor. Si es la primera receta del día, espera un minuto a que despierte y vuelve a intentar"
         : msg);
     } finally {
-      clearTimeout(vigia);
       setCargando(false);
     }
   }
@@ -199,7 +194,24 @@ export default function Inicio() {
               </div>
             ))}
           </div>
-          <div className="estado">{mensaje}{cargando && segundos >= 15 && ` (${segundos} s)`}</div>
+          {(() => {
+            const pasos = AGENTES.filter((a) => a.id !== "planificador" || conMenu);
+            const listos = pasos.filter((a) => estados[a.id] === "listo").length;
+            const actual = pasos.find((a) => estados[a.id] === "trabajando");
+            const pct = cargando ? Math.max(5, Math.round(((listos + (actual ? 0.5 : 0)) / pasos.length) * 100)) : 100;
+            return (
+              <div className="progreso" aria-live="polite">
+                <div className="barra-progreso"><div className={cargando ? "relleno vivo" : "relleno"} style={{ width: `${pct}%` }} /></div>
+                <div className="paso">
+                  {cargando
+                    ? <><span className="girando" /> Paso {Math.min(listos + 1, pasos.length)} de {pasos.length}{actual ? ` · ${actual.nombre}` : ""}</>
+                    : error ? "Se detuvo" : "✅ ¡Entregado!"}
+                  {cargando && segundos > 0 && <span className="seg">{segundos} s</span>}
+                </div>
+              </div>
+            );
+          })()}
+          <div className="estado">{mensaje}</div>
         </section>
       )}
 
