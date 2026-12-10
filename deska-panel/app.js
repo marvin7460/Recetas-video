@@ -1,6 +1,6 @@
 // Panel de Deska para Recetas-video.
-// Cambia API por el dominio de tu backend en Railway (y el mismo host en panel.json > network).
-const API = 'https://recetas-video-api.up.railway.app'
+// Cambia API por el dominio de tu backend en Render (y el mismo host en panel.json > network).
+const API = 'https://recetas-video-api.onrender.com'
 const ORDEN = ['extractor', 'chef', 'comprador', 'planificador']
 const $ = (id) => document.getElementById(id)
 
