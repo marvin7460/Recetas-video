@@ -6,3 +6,6 @@ __pycache__/
 *.pyc
 .venv/
 *.tsbuildinfo
+
+# Base local de desarrollo
+api/datos.db

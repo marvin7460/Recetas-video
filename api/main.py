@@ -11,12 +11,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from fastapi import APIRouter, FastAPI, File, Form, HTTPException, UploadFile  # noqa: E402
+from fastapi import APIRouter, Depends, FastAPI, File, Form, Header, HTTPException, UploadFile  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import StreamingResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
-from agentes import cache, orquestador, trabajos  # noqa: E402
+from agentes import cache, cuentas, orquestador, trabajos  # noqa: E402
 
 app = FastAPI(title="Recetas-video")
 # "*" sin cookies: el panel de Deska corre con origen opaco (Origin: null) y solo acepta
@@ -115,17 +115,118 @@ def _guardar_subida(video: UploadFile) -> tuple[str, str]:
     return carpeta, ruta
 
 
-# Flujo por trabajos (lo usa la web): pedir → id al instante → preguntar cómo va.
+# --- Cuentas ------------------------------------------------------------------
+class Registro(BaseModel):
+    email: str
+    nombre: str
+    password: str
+
+
+class Entrada(BaseModel):
+    email: str
+    password: str
+
+
+def usuario_actual(authorization: str = Header("")) -> dict:
+    uid = cuentas.leer_token(authorization.removeprefix("Bearer ").strip())
+    u = cuentas.usuario(uid) if uid else None
+    if not u:
+        raise HTTPException(401, "Inicia sesión para continuar")
+    return u
+
+
+def admin_actual(u: dict = Depends(usuario_actual)) -> dict:
+    if not u["admin"]:
+        raise HTTPException(403, "Solo el administrador puede ver esto")
+    return u
+
+
+@rutas.post("/auth/registro")
+def registro(p: Registro):
+    try:
+        return cuentas.registrar(p.email, p.nombre, p.password)
+    except cuentas.ErrorCuenta as e:
+        raise HTTPException(400, str(e))
+
+
+@rutas.post("/auth/entrar")
+def entrar(p: Entrada):
+    try:
+        return cuentas.entrar(p.email, p.password)
+    except cuentas.ErrorCuenta as e:
+        raise HTTPException(400, str(e))
+
+
+@rutas.get("/auth/yo")
+def yo(u: dict = Depends(usuario_actual)):
+    return u
+
+
+@rutas.get("/mis-recetas")
+def mis_recetas(u: dict = Depends(usuario_actual)):
+    return cuentas.mis_recetas(u["id"])
+
+
+@rutas.get("/mis-recetas/{rid}")
+def una_receta(rid: int, u: dict = Depends(usuario_actual)):
+    r = cuentas.una_receta(u["id"], rid)
+    if not r:
+        raise HTTPException(404, "No encontramos esa receta")
+    return r
+
+
+@rutas.delete("/mis-recetas/{rid}")
+def borrar_receta(rid: int, u: dict = Depends(usuario_actual)):
+    cuentas.borrar_receta(u["id"], rid)
+    return {"ok": True}
+
+
+# --- Panel de administrador -------------------------------------------------
+class Ajustes(BaseModel):
+    modelo: str | None = None
+    esfuerzo: str | None = None
+    limite_diario: int | None = None
+    registro_abierto: bool | None = None
+
+
+@rutas.get("/admin/resumen")
+def admin_resumen(_: dict = Depends(admin_actual)):
+    return cuentas.resumen_admin()
+
+
+@rutas.put("/admin/ajustes")
+def admin_ajustes(p: Ajustes, _: dict = Depends(admin_actual)):
+    nuevos = p.model_dump(exclude_none=True)
+    if "registro_abierto" in nuevos:
+        nuevos["registro_abierto"] = "1" if nuevos["registro_abierto"] else "0"
+    try:
+        return cuentas.cambiar_ajustes(nuevos)
+    except cuentas.ErrorCuenta as e:
+        raise HTTPException(400, str(e))
+
+
+# --- Trabajos (lo usa la web): pedir → id al instante → preguntar cómo va --------
+def _revisar_limite(u: dict) -> None:
+    limite = int(cuentas.ajuste("limite_diario") or 0)
+    if not u["admin"] and limite and cuentas.recetas_hoy(u["id"]) >= limite:
+        raise HTTPException(429, f"Llegaste al límite de {limite} recetas nuevas por día. Vuelve mañana")
+
+
 @rutas.post("/trabajos")
-def crear_trabajo(p: Pedido):
-    t, repetido = trabajos.iniciar(url=p.url, con_menu=p.con_menu, despensa=p.despensa, usar_cache=p.usar_cache)
+def crear_trabajo(p: Pedido, u: dict = Depends(usuario_actual)):
+    if not cache.leer(p.url):
+        _revisar_limite(u)
+    t, repetido = trabajos.iniciar(url=p.url, usuario_id=u["id"], con_menu=p.con_menu, despensa=p.despensa,
+                                   usar_cache=p.usar_cache)
     return {"id": t.id, "repetido": repetido}
 
 
 @rutas.post("/trabajos/archivo")
-def crear_trabajo_archivo(video: UploadFile = File(...), con_menu: bool = Form(True)):
+def crear_trabajo_archivo(video: UploadFile = File(...), con_menu: bool = Form(True), u: dict = Depends(usuario_actual)):
+    _revisar_limite(u)
     carpeta, ruta = _guardar_subida(video)
-    t, _ = trabajos.iniciar(archivo=ruta, con_menu=con_menu, al_final=lambda: shutil.rmtree(carpeta, ignore_errors=True))
+    t, _ = trabajos.iniciar(archivo=ruta, usuario_id=u["id"], con_menu=con_menu,
+                            al_final=lambda: shutil.rmtree(carpeta, ignore_errors=True))
     return {"id": t.id, "repetido": False}
 
 

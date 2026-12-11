@@ -7,7 +7,7 @@ import threading
 import time
 import uuid
 
-from . import cache, orquestador
+from . import cache, cuentas, orquestador
 
 LIMITE_SEG = float(os.getenv("LIMITE_SEG", "480"))
 OLVIDAR_SEG = 3600  # los trabajos terminados se borran de memoria después de 1 h
@@ -27,6 +27,8 @@ class Trabajo:
         self.mensaje = ""
         self.inicio = time.monotonic()
         self.fin: float | None = None
+        self.usuarios: list[int] = []  # a quién se le guarda la receta al terminar
+        self.receta_ids: dict[int, int] = {}
 
     def avisar(self, agente: str, datos: dict) -> None:
         self.eventos.append({"agente": agente, **datos})
@@ -58,21 +60,31 @@ def _limpiar() -> None:
                 _por_video.pop(t.clave, None)
 
 
-def iniciar(url: str | None = None, archivo: str | None = None, al_final=lambda: None, **opciones) -> tuple["Trabajo", bool]:
+def iniciar(url: str | None = None, archivo: str | None = None, al_final=lambda: None, usuario_id: int | None = None,
+            **opciones) -> tuple["Trabajo", bool]:
     """Arranca un trabajo, o devuelve el que ya está cocinando ese mismo video (repetido=True)."""
     clave = cache.clave(url) if url else None
     with _candado:
         _limpiar()
         if clave and (tid := _por_video.get(clave)) and (previo := _trabajos.get(tid)) and previo.estado == "trabajando":
+            if usuario_id and usuario_id not in previo.usuarios:
+                previo.usuarios.append(usuario_id)
             return previo, True
         t = Trabajo(clave)
+        if usuario_id:
+            t.usuarios.append(usuario_id)
         _trabajos[t.id] = t
         if clave:
             _por_video[clave] = t.id
 
     def correr():
         try:
-            t.terminar("listo", orquestador.correr(url=url, archivo=archivo, avisar=t.avisar, **opciones))
+            resultado = orquestador.correr(url=url, archivo=archivo, avisar=t.avisar, **opciones)
+            primero = True
+            for uid in list(t.usuarios):  # el costo se le cuenta solo a quien lo pidió primero
+                t.receta_ids[uid] = cuentas.guardar_receta(uid, url, resultado if primero else {**resultado, "costo_usd": 0})
+                primero = False
+            t.terminar("listo", resultado)
         except Exception as e:  # el error se muestra en la pantalla
             t.terminar("error", mensaje=f"{type(e).__name__}: {e}")
         finally:

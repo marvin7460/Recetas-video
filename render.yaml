@@ -14,3 +14,11 @@ services:
         value: claude-opus-5-5
       - key: WHISPER_MODELO
         value: tiny       # el plan gratis tiene 512 MB de RAM
+      - key: SECRETO_SESION
+        generateValue: true   # firma las sesiones de los usuarios
+      - key: ADMIN_EMAILS
+        sync: false       # tu correo: con él ves el panel de administración
+      - key: TURSO_URL
+        sync: false       # libsql://tu-base.turso.io  (sin esto usa SQLite y se borra al reiniciar)
+      - key: TURSO_TOKEN
+        sync: false
