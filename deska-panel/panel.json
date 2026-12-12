@@ -1,68 +1,161 @@
 {
   "schema": 1,
   "id": "recetas-video",
-  "name": "Recetas-video",
-  "version": "0.1.0",
-  "description": "Pega un video de cocina y un equipo de agentes te da la receta, la lista del súper con precios y el menú.",
+  "name": "Mandado",
+  "version": "0.2.0",
+  "description": "Del video a tu cocina: tu agente saca la receta de un video, arma la lista del súper con precios y junta el súper de la semana.",
   "author": "Marvin Alonso",
   "icon": "icon.svg",
-  "color": "#d9480f",
+  "color": "#B4441B",
   "category": "productivity",
   "permissions": ["notify", "clipboard-write", "agent"],
-  "network": ["recetas-video-api.onrender.com"],
   "sdk": 8,
   "contributes": {
-    "panel": { "entry": "index.html", "scope": "workspace", "size": { "width": 460, "height": 720 } }
+    "panel": { "entry": "index.html", "scope": "workspace", "size": { "width": 440, "height": 720 } }
   },
   "agent": {
-    "summary": "Convierte videos de cocina en recetas y listas del súper. Guarda la última receta y lo que falta comprar.",
+    "summary": "Mandado: recetas sacadas de videos de cocina, su lista del súper con precios y el súper de la semana.",
     "actions": [
       {
-        "name": "cocinar_video",
-        "description": "Empieza a sacar la receta, la lista del súper y el menú de un video de YouTube o TikTok. Tarda 1 o 2 minutos; luego usa leer_receta.",
+        "name": "como_usar_mandado",
+        "description": "Léelo primero. Explica cómo pedirle a la API de Mandado la receta de un video (YouTube o TikTok) y da la dirección y la clave del usuario. Después guarda el resultado con guardar_receta.",
+        "kind": "read",
+        "input": { "type": "object" },
+        "output": {
+          "type": "object",
+          "properties": {
+            "api": { "type": "string", "maxLength": 200 },
+            "clave": { "type": "string", "maxLength": 2000 },
+            "hay_clave": { "type": "boolean" },
+            "pasos": { "type": "string", "maxLength": 3000 }
+          },
+          "required": ["api", "hay_clave", "pasos"]
+        }
+      },
+      {
+        "name": "guardar_receta",
+        "description": "Guarda en el panel una receta que te dio la API de Mandado (receta, lista del súper y menú) y la deja abierta para el usuario.",
         "kind": "write",
         "input": {
           "type": "object",
           "properties": {
             "url": { "type": "string", "maxLength": 500 },
-            "con_menu": { "type": "boolean" }
-          },
-          "required": ["url"]
-        }
-      },
-      {
-        "name": "leer_receta",
-        "description": "Lee la última receta: estado del trabajo, nombre, porciones, ingredientes y pasos.",
-        "kind": "read",
-        "input": { "type": "object" },
-        "output": {
-          "type": "object",
-          "properties": {
-            "estado": { "type": "string", "maxLength": 300 },
             "nombre": { "type": "string", "maxLength": 200 },
-            "porciones": { "type": "integer" },
-            "ingredientes": { "type": "array", "maxItems": 60, "items": { "type": "string", "maxLength": 200 } },
-            "pasos": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 1000 } }
-          },
-          "required": ["estado"]
-        }
-      },
-      {
-        "name": "leer_lista_super",
-        "description": "Lee la lista del súper de la última receta, con precios en MXN y lo que ya se marcó como comprado.",
-        "kind": "read",
-        "input": { "type": "object" },
-        "output": {
-          "type": "object",
-          "properties": {
+            "porciones": { "type": "integer", "minimum": 1, "maximum": 100 },
+            "tiempo_minutos": { "type": "integer", "minimum": 0, "maximum": 2000 },
+            "ingredientes": { "type": "array", "maxItems": 80, "items": { "type": "string", "maxLength": 200, "description": "Cantidad, unidad y nombre, por ejemplo: 2 tazas de arroz" } },
+            "pasos": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 1000 } },
             "articulos": {
-              "type": "array", "maxItems": 60,
+              "type": "array", "maxItems": 80,
               "items": {
                 "type": "object",
                 "properties": {
                   "producto": { "type": "string", "maxLength": 200 },
+                  "presentacion": { "type": "string", "maxLength": 200 },
+                  "tienda": { "type": "string", "maxLength": 100 },
+                  "precio_mxn": { "type": "number", "minimum": 0, "maximum": 100000 }
+                },
+                "required": ["producto", "precio_mxn"]
+              }
+            },
+            "total_mxn": { "type": "number", "minimum": 0, "maximum": 1000000 },
+            "consejo_ahorro": { "type": "string", "maxLength": 600 },
+            "menu": {
+              "type": "array", "maxItems": 7,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "dia": { "type": "string", "maxLength": 30 },
+                  "comida": { "type": "string", "maxLength": 300 }
+                },
+                "required": ["dia", "comida"]
+              }
+            }
+          },
+          "required": ["nombre", "ingredientes", "pasos", "articulos"]
+        }
+      },
+      {
+        "name": "mis_recetas",
+        "description": "Lista las recetas guardadas en el panel, con su id, costo del súper y si están en el súper de la semana.",
+        "kind": "read",
+        "input": { "type": "object" },
+        "output": {
+          "type": "object",
+          "properties": {
+            "recetas": {
+              "type": "array", "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": { "type": "integer" },
+                  "nombre": { "type": "string", "maxLength": 200 },
+                  "total_mxn": { "type": "number" },
+                  "abierta": { "type": "boolean" },
+                  "en_semana": { "type": "boolean" }
+                },
+                "required": ["id", "nombre", "total_mxn", "abierta", "en_semana"]
+              }
+            }
+          },
+          "required": ["recetas"]
+        }
+      },
+      {
+        "name": "leer_receta",
+        "description": "Lee la receta abierta (o la del id que pases): nombre, porciones, tiempo, ingredientes, pasos y menú.",
+        "kind": "read",
+        "input": { "type": "object", "properties": { "id": { "type": "integer" } } },
+        "output": {
+          "type": "object",
+          "properties": {
+            "encontrada": { "type": "boolean" },
+            "id": { "type": "integer" },
+            "nombre": { "type": "string", "maxLength": 200 },
+            "porciones": { "type": "integer" },
+            "tiempo_minutos": { "type": "integer" },
+            "ingredientes": { "type": "array", "maxItems": 80, "items": { "type": "string", "maxLength": 200 } },
+            "pasos": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 1000 } },
+            "menu": { "type": "array", "maxItems": 7, "items": { "type": "string", "maxLength": 340 } }
+          },
+          "required": ["encontrada"]
+        }
+      },
+      {
+        "name": "abrir_receta",
+        "description": "Abre en el panel la receta con ese id para que el usuario la vea.",
+        "kind": "write",
+        "input": { "type": "object", "properties": { "id": { "type": "integer" } }, "required": ["id"] }
+      },
+      {
+        "name": "armar_semana",
+        "description": "Elige qué recetas van en el súper de la semana. Junta sus listas en una sola, sin repetir productos. Pasa la lista completa de ids.",
+        "kind": "write",
+        "input": {
+          "type": "object",
+          "properties": { "ids": { "type": "array", "maxItems": 14, "items": { "type": "integer" } } },
+          "required": ["ids"]
+        }
+      },
+      {
+        "name": "leer_lista_super",
+        "description": "Lee la lista del súper con precios en MXN y lo ya comprado. Por defecto la de la receta abierta; con semana=true, la lista junta de la semana.",
+        "kind": "read",
+        "input": { "type": "object", "properties": { "semana": { "type": "boolean" } } },
+        "output": {
+          "type": "object",
+          "properties": {
+            "de": { "type": "string", "maxLength": 300 },
+            "articulos": {
+              "type": "array", "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "producto": { "type": "string", "maxLength": 200 },
+                  "presentacion": { "type": "string", "maxLength": 200 },
                   "precio_mxn": { "type": "number" },
-                  "comprado": { "type": "boolean" }
+                  "comprado": { "type": "boolean" },
+                  "para": { "type": "string", "maxLength": 400 }
                 },
                 "required": ["producto", "precio_mxn", "comprado"]
               }
@@ -70,18 +163,19 @@
             "total_mxn": { "type": "number" },
             "falta_mxn": { "type": "number" }
           },
-          "required": ["articulos", "total_mxn", "falta_mxn"]
+          "required": ["de", "articulos", "total_mxn", "falta_mxn"]
         }
       },
       {
         "name": "marcar_comprado",
-        "description": "Marca o desmarca un producto de la lista del súper como comprado.",
+        "description": "Marca o desmarca un producto como comprado. Con semana=true lo marca en la lista de la semana.",
         "kind": "write",
         "input": {
           "type": "object",
           "properties": {
             "producto": { "type": "string", "maxLength": 200 },
-            "comprado": { "type": "boolean" }
+            "comprado": { "type": "boolean" },
+            "semana": { "type": "boolean" }
           },
           "required": ["producto", "comprado"]
         }
