@@ -3,6 +3,7 @@ import json
 from fastapi.testclient import TestClient
 
 from agentes import cache, chef, comprador, extractor, orquestador, planificador
+from tests.conftest import cabeceras
 
 RECETA = {"nombre": "Prueba", "porciones": 2, "tiempo_minutos": 10, "ingredientes": [], "pasos": [], "notas": ""}
 
@@ -33,8 +34,9 @@ def test_flujo_completo_y_cache(monkeypatch, tmp_path):
 def test_endpoint_transmite_eventos(monkeypatch, tmp_path):
     _parchar(monkeypatch, tmp_path, [])
     import main
+
     with TestClient(main.app) as c:
-        r = c.post("/receta", json={"url": "https://youtu.be/zzzzzzzzzzz", "con_menu": False})
+        r = c.post("/receta", headers=cabeceras(c), json={"url": "https://youtu.be/zzzzzzzzzzz", "con_menu": False})
         lineas = [json.loads(l) for l in r.text.splitlines()]
     assert lineas[-1]["agente"] == "fin"
     assert lineas[-1]["resultado"]["menu"] is None
@@ -46,8 +48,9 @@ def test_error_llega_a_la_pantalla(monkeypatch, tmp_path):
         raise RuntimeError("TikTok bloqueó la descarga")
     monkeypatch.setattr(extractor, "extraer", falla)
     import main
+
     with TestClient(main.app) as c:
-        r = c.post("/receta", json={"url": "https://tiktok.com/x"})
+        r = c.post("/receta", headers=cabeceras(c), json={"url": "https://tiktok.com/x"})
     assert "TikTok bloqueó" in r.text.splitlines()[-1]
 
 
@@ -63,10 +66,11 @@ def test_cors_acepta_panel_deska(monkeypatch, tmp_path):
 def test_rutas_con_prefijo_api_para_vercel(monkeypatch, tmp_path):
     _parchar(monkeypatch, tmp_path, [])
     import main
+
     with TestClient(main.app) as c:
         assert c.get("/salud").json() == {"ok": True}
         assert c.get("/api/salud").json() == {"ok": True}
-        r = c.post("/api/receta", json={"url": "https://youtu.be/yyyyyyyyyyy", "con_menu": False})
+        r = c.post("/api/receta", headers=cabeceras(c), json={"url": "https://youtu.be/yyyyyyyyyyy", "con_menu": False})
     assert r.text.splitlines()[-1].startswith('{"agente": "fin"')
 
 
@@ -80,8 +84,16 @@ def test_latido_y_limite_de_tiempo(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "LATIDO_SEG", 0.05)
     monkeypatch.setattr(main, "LIMITE_SEG", 0.3)
     with TestClient(main.app) as c:
-        r = c.post("/receta", json={"url": "https://tiktok.com/lento"})
+        r = c.post("/receta", headers=cabeceras(c), json={"url": "https://tiktok.com/lento"})
     suelta.set()
     lineas = [json.loads(l) for l in r.text.splitlines()]
     assert any(l["agente"] == "latido" for l in lineas)
     assert lineas[-1]["agente"] == "error" and "tardó demasiado" in lineas[-1]["mensaje"]
+
+
+def test_receta_pide_sesion(monkeypatch, tmp_path):
+    """El flujo en vivo ya no está abierto: sin sesión no se gasta saldo de la API."""
+    _parchar(monkeypatch, tmp_path, [])
+    import main
+    with TestClient(main.app) as c:
+        assert c.post("/receta", json={"url": "https://youtu.be/wwwwwwwwwww"}).status_code == 401

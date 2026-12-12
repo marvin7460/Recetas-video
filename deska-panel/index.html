@@ -5,25 +5,48 @@
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
+  <header class="barra">
+    <img src="icon.svg" alt="" width="26" height="26">
+    <b>Mandado</b>
+    <nav class="pestanas" role="tablist">
+      <button type="button" data-vista="receta" class="activa">Receta</button>
+      <button type="button" data-vista="semana">Semana</button>
+      <button type="button" data-vista="ajustes">Conexión</button>
+    </nav>
+  </header>
   <main>
-    <form id="forma">
-      <input id="url" type="url" placeholder="Link de YouTube o TikTok" required>
-      <label class="chico"><input id="menu" type="checkbox" checked> Menú de la semana</label>
-      <button id="boton">Sacar receta</button>
-    </form>
-    <section id="agentes" class="oculto">
-      <div class="agentes">
-        <div class="agente" data-id="extractor">🎬<br>Extractor</div>
-        <div class="agente" data-id="chef">👩‍🍳<br>Chef</div>
-        <div class="agente" data-id="comprador">🛒<br>Comprador</div>
-        <div class="agente" data-id="planificador">📅<br>Planificador</div>
+    <section id="v-receta">
+      <div id="vacio" class="tarjeta">
+        <h2>Pídeselo a tu agente</h2>
+        <p class="ayuda">Abre una tarea en Deska y escribe, por ejemplo:</p>
+        <p class="cita">“Saca la receta de este video con Mandado y dime cuánto me cuesta el súper: https://…”</p>
+        <p class="ayuda">El agente llama a los agentes de Mandado (Extractor, Chef, Comprador y Planificador), guarda aquí la receta y te contesta.</p>
       </div>
-      <p id="estado" class="chico"></p>
+      <div id="lista-recetas"></div>
+      <article id="receta" class="oculto"></article>
     </section>
-    <p id="error" class="error oculto"></p>
-    <section id="receta" class="oculto"></section>
-    <section id="lista" class="oculto"></section>
-    <section id="menuSemana" class="oculto"></section>
+    <section id="v-semana" class="oculto"></section>
+    <section id="v-ajustes" class="oculto">
+      <div class="tarjeta">
+        <h2>Conexión con tu cuenta</h2>
+        <p class="ayuda">En la app de Mandado ve a <b>Cuenta → Copiar clave para Deska</b> y pégala aquí. El agente la usa para sacar recetas con tu cuenta; también aparecen en tu celular.</p>
+        <form id="forma-clave">
+          <input id="clave" type="password" placeholder="Pega tu clave" autocomplete="off">
+          <button>Guardar clave</button>
+        </form>
+        <p id="estado-clave" class="ayuda"></p>
+      </div>
+      <div class="tarjeta">
+        <h2>Qué puede hacer tu agente</h2>
+        <ul class="ayuda">
+          <li><b>como_usar_mandado</b> · cómo pedir una receta a la API</li>
+          <li><b>guardar_receta</b> · guarda la receta aquí</li>
+          <li><b>mis_recetas</b>, <b>leer_receta</b>, <b>abrir_receta</b></li>
+          <li><b>armar_semana</b> · junta el súper de varias recetas</li>
+          <li><b>leer_lista_super</b>, <b>marcar_comprado</b></li>
+        </ul>
+      </div>
+    </section>
   </main>
   <script src="/__deska/sdk.js"></script>
   <script type="module" src="app.js"></script>

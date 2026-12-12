@@ -85,25 +85,6 @@ def guardadas():
     return cache.listar()
 
 
-@rutas.post("/receta")
-def receta(p: Pedido):
-    return _transmitir({"url": p.url, "con_menu": p.con_menu, "despensa": p.despensa, "usar_cache": p.usar_cache})
-
-
-@rutas.post("/receta/archivo")
-def receta_archivo(video: UploadFile = File(...), con_menu: bool = Form(True)):
-    """Plan B cuando TikTok/Instagram bloquean la descarga: el usuario sube el video."""
-    carpeta = tempfile.mkdtemp(prefix="subido_")
-    ruta = os.path.join(carpeta, "video" + os.path.splitext(video.filename or ".mp4")[1])
-    with open(ruta, "wb") as f:
-        shutil.copyfileobj(video.file, f, length=1024 * 1024)
-    if os.path.getsize(ruta) > MAX_MB * 1024 * 1024:
-        shutil.rmtree(carpeta, ignore_errors=True)
-        return StreamingResponse(iter([json.dumps({"agente": "error", "mensaje": f"El video pesa más de {MAX_MB} MB"}) + "\n"]),
-                                 media_type="application/x-ndjson")
-    return _transmitir({"archivo": ruta, "con_menu": con_menu}, al_final=lambda: shutil.rmtree(carpeta, ignore_errors=True))
-
-
 def _guardar_subida(video: UploadFile) -> tuple[str, str]:
     carpeta = tempfile.mkdtemp(prefix="subido_")
     ruta = os.path.join(carpeta, "video" + os.path.splitext(video.filename or ".mp4")[1])
@@ -236,6 +217,30 @@ def ver_trabajo(tid: str, desde: int = 0):
     if not t:
         raise HTTPException(404, "No encontramos ese trabajo: el servidor se reinició. Vuelve a intentar")
     return t.vista(desde)
+
+
+# --- Flujo en vivo (panel Deska viejo) --------------------------------------
+@rutas.post("/receta")
+def receta(p: Pedido, u: dict = Depends(usuario_actual)):
+    """Flujo en vivo (versión anterior del panel). Pide sesión para que nadie gaste el saldo de la API."""
+    if not cache.leer(p.url):
+        _revisar_limite(u)
+    return _transmitir({"url": p.url, "con_menu": p.con_menu, "despensa": p.despensa, "usar_cache": p.usar_cache})
+
+
+@rutas.post("/receta/archivo")
+def receta_archivo(video: UploadFile = File(...), con_menu: bool = Form(True), u: dict = Depends(usuario_actual)):
+    """Plan B cuando TikTok/Instagram bloquean la descarga: el usuario sube el video."""
+    _revisar_limite(u)
+    carpeta = tempfile.mkdtemp(prefix="subido_")
+    ruta = os.path.join(carpeta, "video" + os.path.splitext(video.filename or ".mp4")[1])
+    with open(ruta, "wb") as f:
+        shutil.copyfileobj(video.file, f, length=1024 * 1024)
+    if os.path.getsize(ruta) > MAX_MB * 1024 * 1024:
+        shutil.rmtree(carpeta, ignore_errors=True)
+        return StreamingResponse(iter([json.dumps({"agente": "error", "mensaje": f"El video pesa más de {MAX_MB} MB"}) + "\n"]),
+                                 media_type="application/x-ndjson")
+    return _transmitir({"archivo": ruta, "con_menu": con_menu}, al_final=lambda: shutil.rmtree(carpeta, ignore_errors=True))
 
 
 # Las mismas rutas en la raíz (Render, local) y bajo /api (Vercel Services no quita el prefijo de la URL).

@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { ChefHat, BookOpen, UserRound, ShieldCheck, LogOut, Download } from "lucide-react";
 import { api, sesion, Usuario } from "../lib/api";
+import { ClaveDeska } from "../components/ClaveDeska";
 import { Acceso } from "../components/Acceso";
 import { Admin } from "../components/Admin";
 import { Cocinar } from "../components/Cocinar";
@@ -63,6 +64,7 @@ export default function App() {
                 <LogOut size={16} /> Cerrar sesión
               </button>
             </div>
+            <ClaveDeska />
             <p className="ayuda centro-texto">Mandado · hecho con agentes de IA (Claude) para la Deskathon UNIAT 2026</p>
           </section>
         )}
