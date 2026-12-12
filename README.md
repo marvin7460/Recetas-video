@@ -61,7 +61,7 @@ La web pide la receta y recibe un número de trabajo al instante. Los agentes tr
   - dos pedidos iguales al mismo tiempo se unen en un solo trabajo;
   - si algo falla después del Chef, el reintento reusa la receta.
 - **Panel de administración**: cambia el modelo (Opus, Sonnet o Haiku), el esfuerzo y el límite diario por usuario sin reiniciar el servidor. También muestra el gasto de IA.
-- **Panel de Deska**: la carpeta [`deska-panel/`](deska-panel) trae la app como panel de comunidad de Deska, con acciones para que los agentes de Deska cocinen videos, lean la lista y marquen lo comprado.
+- **Mandado en Deska**: [`deska-panel/`](deska-panel) es un panel de comunidad con 8 acciones de agente. Tu agente de Deska usa Mandado como herramienta de punta a punta: pide la receta a la API, la guarda en el panel, junta el súper de la semana y tacha lo comprado. Lo conectas con **Cuenta → Copiar clave para Deska**.
 
 <p align="center">
   <img src="docs/capturas/1-acceso.png" width="180">
